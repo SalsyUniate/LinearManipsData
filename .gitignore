@@ -226,3 +226,4 @@ outputs/
 data_complete/
 results_for_figures/
 ManipPics/
+*.png

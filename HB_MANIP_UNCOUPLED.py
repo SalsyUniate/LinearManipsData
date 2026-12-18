@@ -19,6 +19,8 @@ import pandas as pd
 from math import pi
 from jax.typing import ArrayLike
 
+import matplotlib 
+matplotlib.rcParams["font.size"]=18
 config.update("jax_enable_x64", True)
 OBJECTIVE_SCALE = 1.0e10
 
@@ -91,33 +93,40 @@ def sine_forcing(amplitude: ArrayLike, harmonic: int, order: int) -> jax.Array:
     return coeffs.at[order + harmonic].set(jnp.asarray(amplitude))
 
 
-########################
+    ###### NYLON PARAMS ######
+    # ## DAVID ##
+    # w00     : float = 2*pi * 128.68
+    # Cp0     : float = 3.88e-09 
+    # km20    : float = 0.805
+    # Q0      : float = 235
+    # M0      : float = 9.89e-03 
+    # chi0    : float = 0.505 #5.05e-1 
+    # Rloss0  : float = 1.055e+08 
+    # ## COUDE ##
+    # w01     : float = 2*pi * 99.874
+    # Cp1     : float = 6.613401e-09 
+    # km21    : float = 0.31
+    # Q1      : float = 130.
+    # M1      : float = 9.9e-03 
+    # chi1    : float = 0.56
+    # Rloss1  : float = 1.77e+7
+    # ## GENERAL ##
+    # R   : float = 1.0
+    # A   : float = 0.15
+    # wd  : float = 2.0 * pi * 100.0
+    ##########################
 
-
-# w0 = 8.211155e+02 
-# Cpre = 3.886245e-09 
-# km2 = 8.168089e-01 
-# Q = 2.340295e+02 
-# M = 9.878112e-03 
-# chi = 5.408498e-01 
-# Reps = 1.305515e+08 
-# w0 = 6.275280e+02 
-# Cpre = 6.613401e-09 
-# km2 = 3.095936e-01 
-# Q = 9.385780e+01 
-# M = 6.007822e-03 
-# chi = 7.410923e-01 
-# Reps = 7.274479e+10 
-
-
-class DoubleResoParams(NamedTuple):
-    w00     : float = 2*pi * 128.68
+class DoubleResoParams(NamedTuple): ### METAL PARAMS ###
+    ## DAVID ##
+    w00     : float = 2*pi * 130.68
     Cp0     : float = 3.88e-09 
-    km20    : float = 0.805
+    km20    : float = 0.81
     Q0      : float = 235
     M0      : float = 9.89e-03 
-    chi0    : float = 0.505 #5.05e-1 
-    Rloss0  : float = 1.055e+08 
+    chi0    : float = 0.54 #5.05e-1 
+    Rloss0  : float = 5.055e+07
+
+    ## COUDE ##
     w01     : float = 2*pi * 99.874
     Cp1     : float = 6.613401e-09 
     km21    : float = 0.31
@@ -125,6 +134,8 @@ class DoubleResoParams(NamedTuple):
     M1      : float = 9.9e-03 
     chi1    : float = 0.56
     Rloss1  : float = 1.77e+7
+
+    ## GENERAL ##
     R   : float = 1.0
     A   : float = 0.15
     wd  : float = 2.0 * pi * 100.0
@@ -215,7 +226,7 @@ def solve_hb_orbit(params: DoubleResoParams) -> optx.Solution:
 def calculate_power(X, params: DoubleResoParams) -> float:
     x0, x1, v0, v1 = split_state(X)
     R = params.R
-    power = jnp.sum(v0[1:] ** 2) / (2.0 * R) + jnp.sum(v1[1:] ** 2) / (2.0 * R)
+    power = (jnp.sum((v0) ** 2) +  jnp.sum(v1 ** 2)) / (2.0 * R) 
     return power
 
 
@@ -278,24 +289,35 @@ succ = jnp.array(results["successful"])
 print(f"Successful frequencies: {int(succ.sum())}/{succ.size}")
 data = pd.DataFrame(results)
 
-manip    = pl.read_parquet("results_for_figures/uncoupled_nylon.parquet")
+manip    = pl.read_parquet("results_for_figures/uncoupled_metal.parquet")
 
-fig = plt.figure(figsize=(12, 8))
-ax = fig.add_subplot(2, 1, 1)
-plt.title(f"Optimal Parameters vs Drive Frequency")
-plt.plot(data.fd, data.R, "-+r", label="R")
-plt.ylabel("Resistance [Ohm]")
-# plt.yscale("log")
-plt.grid()
+# fig = plt.figure(figsize=(12, 8))
+# ax = fig.add_subplot(2, 1, 1)
+# plt.title(f"Optimal Parameters vs Drive Frequency")
+# plt.plot(data.fd, data.R, "-+r", label="R")
+# plt.ylabel("Resistance [Ohm]")
+# # plt.yscale("log")
+# plt.grid()
+# plt.legend()
+# ax = fig.add_subplot(2, 1, 2)
+# plt.plot(data.fd, data.Pout, "-+b", label="Total Out Power")
+# plt.scatter(jnp.asarray(manip["f"]), jnp.asarray(manip["pow"]), marker = '+', label = "Manips")
+# plt.xlabel("Drive frequency [Hz]")
+# plt.ylabel("Power [W]")
+# # plt.yscale("log")
+# plt.grid()
+# plt.legend()
+# plt.tight_layout()
+# plt.savefig("HB_check_power.png", dpi=500)
+# plt.close("all")
+
+fig = plt.figure(figsize=(8, 6))
+plt.plot(data.fd, data.Pout*1e6, "r", label="model")
+plt.scatter(jnp.asarray(manip["f"]), jnp.asarray(manip["pow"])*1e6, marker = '+', label = "experiment")
+plt.xlabel("Driving Frequency [Hz]")
+plt.ylabel("Power [µW]")
+# plt.title("Max power per frequency")
 plt.legend()
-ax = fig.add_subplot(2, 1, 2)
-plt.plot(data.fd, data.Pout, "-+b", label="Total Out Power")
-plt.scatter(jnp.asarray(manip["f"]), jnp.asarray(manip["pow"]), marker = '+', label = "Manips")
-plt.xlabel("Drive frequency [Hz]")
-plt.ylabel("Power [W]")
-# plt.yscale("log")
 plt.grid()
-plt.legend()
-plt.tight_layout()
-plt.savefig("HB_check_power.png", dpi=500)
-plt.close("all")
+# plt.savefig("uncoupled_manip-hb_comparison.png", dpi=500)
+plt.show()
